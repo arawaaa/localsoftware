@@ -109,7 +109,8 @@ export default function App() {
             </Button>
             <Button
               color="inherit"
-              href="https://arnavrawat.xyz:8443"
+              component={RouterLink}
+              to="/monitor"
               sx={{ fontWeight: 'medium' }}
             >
               Network Monitor

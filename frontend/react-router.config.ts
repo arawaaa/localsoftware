@@ -4,5 +4,5 @@ export default {
   // Prerender all routes in the application
   ssr: false,
   appDirectory: "app",
-  prerender: ["/", "/writing", "/dashboard"],
+  prerender: ["/", "/writing", "/dashboard", "/monitor"],
 } satisfies Config;
