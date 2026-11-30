@@ -6,8 +6,13 @@
 
 extern thread_local ThreadData* tdata;
 
-readiness_api_awaitable::readiness_api_awaitable(function<void(io_uring_sqe*)>&& sfunc)
+readiness_api_awaitable::readiness_api_awaitable(function<void(io_uring_sqe*)> sfunc)
 {
+    submit_func = sfunc;
+}
+
+readiness_api_awaitable::readiness_api_awaitable(shared_ptr<PtrMgr> lifetime, function<void(io_uring_sqe*)> sfunc) {
+    ptr_lifetime = std::move(lifetime);
     submit_func = sfunc;
 }
 
@@ -36,7 +41,7 @@ readiness_api_awaitable::~readiness_api_awaitable() {
 
 void readiness_api_awaitable::await_suspend(coroutine_handle<> handle) {
     data = tdata;
-    id = data->co_register(submit_func, handle);
+    id = data->co_register(submit_func, handle, std::move(ptr_lifetime));
     // data will be valid until destruction of this object
     // TODO if has been a while, thread will resume, and we will throw in the resume function
 

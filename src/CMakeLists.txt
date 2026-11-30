@@ -2,9 +2,8 @@ add_subdirectory(logging)
 add_subdirectory(alloc)
 add_subdirectory(common)
 add_subdirectory(aio_landing)
-# add_subdirectory(bandwidth_monitor)
 
-add_executable(localsoftware localsoftware.cpp)
+add_executable(localsoftware localsoftware.cpp start_servers.cpp)
 
 if(LOCAL)
     target_compile_definitions(localsoftware PUBLIC ISLOCAL)

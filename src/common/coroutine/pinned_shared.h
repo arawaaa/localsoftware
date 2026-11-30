@@ -4,6 +4,7 @@
 #include <optional>
 #include <mutex>
 #include <atomic>
+#include <list>
 
 #include "coro_task.h"
 #include "async_thread_shared.h"
@@ -40,7 +41,7 @@ struct handoff {
 template <typename T>
 struct pinned_shared : task {
     struct promise_type {
-        coroutine_handle<> continuation;
+        list<coroutine_handle<>> continuations;
         optional<T> return_obj;
         void return_value(T& returned) { return_obj.emplace(returned); }
         pinned_shared<T> get_return_object() { return pinned_shared<T>(*this); }
@@ -70,18 +71,17 @@ struct pinned_shared : task {
         }
     }
 
-    coroutine_handle<> await_suspend(coroutine_handle<> current) {
-        handle.promise().continuation = current;
-        return handle;
+    void await_suspend(coroutine_handle<> current) {
+        lock_guard<mutex> lu(clas);
+
+        waiting.emplace_back(current);
     }
 
     variant<T, Permission> await_resume() {
         unique_lock<mutex> lu(clas);
         switch (state) {
             case State::Empty:
-                // Skip suspension and get constructible object
-                state = State::Wait;
-                return true;
+                // Huh
             case State::Fulfillment:
                 return handle.promise().return_obj().value();
             case State::Wait:
@@ -103,13 +103,16 @@ struct pinned_shared : task {
 
 private:
     enum class State {
+        // No awaiters registered
         Empty,
+        // Distributing results to class
         Fulfillment,
+        // Setter has been granted, other awaiters coming in suspend immediately
         Wait
     };
     State state;
     mutex clas;
-    list<pair<ThreadData*, coroutine_handle<>>> waiting;
+    list<coroutine_handle<>> waiting;
     pinned_shared(pinned_shared& other) {
 
     };

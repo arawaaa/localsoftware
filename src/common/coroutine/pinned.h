@@ -2,9 +2,11 @@
 
 #include <coroutine>
 #include <optional>
+#include <exception>
 
 #include "task.h"
 #include "async_thread_shared.h"
+#include "thread_data.h"
 
 using namespace std;
 
@@ -38,53 +40,49 @@ struct pinned : task {
         coroutine_handle<> continuation;
         bool destroy_on_end = false;
         optional<T> return_obj;
-        void return_value(T returned) { return_obj.emplace(std::move(returned)); }
+        shared_ptr<atomic<int>> finish_counter;
+        exception_ptr exception;
+        template <typename U>
+        void return_value(U&& returned) {
+            return_obj.emplace(std::forward<U>(returned));
+        }
         pinned<T> get_return_object() { return pinned<T>(*this); }
         suspend_always initial_suspend() noexcept { return {}; }
-        handoff final_suspend() noexcept { return handoff(destroy_on_end, continuation); }
-        void unhandled_exception() {}
+        handoff final_suspend() noexcept {
+            if (finish_counter && --(*finish_counter))
+                continuation = nullptr;
+            return handoff(destroy_on_end, continuation);
+        }
+        void unhandled_exception() {
+            exception = current_exception();
+        }
     };
 
-    pinned(promise_type& promise) {
-        handle = Handle::from_promise(promise);
-    }
+    pinned(promise_type& promise);
 
     pinned(pinned& other) = delete;
     pinned operator=(pinned& other) = delete;
 
-    pinned(pinned&& other) {
-        handle = other.handle;
-        other.handle = nullptr;
-    }
+    pinned(pinned&& other);
 
-    pinned& operator=(pinned&& other) {
-        handle = other.handle;
-        other.handle = nullptr;
-        return *this;
-    }
+    pinned& operator=(pinned&& other);
 
-    ~pinned() {
-        if (handle)
-            handle.destroy();
-    }
+    ~pinned();
 
-    bool await_ready() { return false; }
+    bool await_ready();
 
-    coroutine_handle<> await_suspend(coroutine_handle<> current) {
-        handle.promise().continuation = current;
-        return handle;
-    }
+    coroutine_handle<> await_suspend(coroutine_handle<> current);
 
-    T await_resume() { return std::move(handle.promise().return_obj.value()); }
+    T await_resume();
+
+    bool initial_completion();
 
     /* We typically hand over control on co_await, but this is useful
      * when calling from root node, as we don't want coroutines in the runtime
      *
      * TODO: only for calling after initial suspend, will skip over any co_awaits
      */
-    void resume() override {
-        handle.resume();
-    }
+    void resume() override;
 
     /*
      * Coroutine is either finished (and suspended) or it is not finished.
@@ -92,17 +90,16 @@ struct pinned : task {
      * stop managing its lifetime if it is not, as well as tell it to clean itself
      * up.
      */
-    void detach() {
-        if (handle && handle.done()) {
-            handle.destroy();
-            handle = nullptr;
-        } else if (handle) {
-            handle.promise().destroy_on_end = true;
-            handle = nullptr;
-        }
-    }
+    void detach();
 
-    // Will execute on same thread as caller of this function
+    void schedule_self(shared_ptr<atomic<int>> counter, shared_ptr<task> self, coroutine_handle<> resume);
+
+    /**
+     * Will execute on same thread as caller of this function
+     * Do not use original object after calling this function, it is moved from. To call multiple downstream,
+     * have a co_await AllOf() in the then function.
+     * Investigate: if cpp language features (relocating prvalues P2785) can maintain correct lifetimes
+     */
     pinned<void> then(function<void(T)> on_completion);
 
     using Handle = coroutine_handle<promise_type>;
@@ -116,14 +113,20 @@ struct pinned<void> : task {
     struct promise_type {
         coroutine_handle<> continuation;
         bool destroy_on_end = false;
+        shared_ptr<atomic<int>> finish_counter;
+        exception_ptr exception;
         // No return object!
         void return_void() { }
         pinned<void> get_return_object() { return pinned<void>(*this); }
         suspend_always initial_suspend() noexcept { return {}; }
         handoff final_suspend() noexcept {
+            if (finish_counter && --(*finish_counter))
+                continuation = nullptr;
             return handoff(destroy_on_end, continuation);
         }
-        void unhandled_exception() {}
+        void unhandled_exception() {
+            exception = current_exception();
+        }
     };
 
     pinned(promise_type& promise) {
@@ -156,7 +159,14 @@ struct pinned<void> : task {
         return handle;
     }
 
-    void await_resume() { }
+    void await_resume() {
+        if (handle.promise().exception)
+            rethrow_exception(handle.promise().exception);
+    }
+
+    bool initial_completion() {
+        return handle.done() && static_cast<bool>(handle.promise().continuation);
+    }
 
     void resume() override {
         handle.resume();
@@ -172,19 +182,18 @@ struct pinned<void> : task {
         }
     }
 
+    void schedule_self(shared_ptr<atomic<int>> counter, shared_ptr<task> self, coroutine_handle<> resume) {
+        if (handle) {
+            handle.promise().finish_counter = counter;
+            handle.promise().continuation = resume;
+            tdata->schedule(self);
+        }
+    }
+
     pinned<void> then(function<void()> on_completion);
 
     using Handle = coroutine_handle<promise_type>;
     Handle handle;
 };
 
-template <typename T>
-pinned<void> pinned<T>::then(function<void(T)> on_completion) {
-    auto task = [](function<void(T)> completion_cb, pinned<T> task) mutable -> pinned<void> {
-        completion_cb(co_await task);
-    }(std::move(on_completion), std::move(*this));
-
-    task.resume();
-
-    return task;
-}
+#include "pinned.t.cpp"

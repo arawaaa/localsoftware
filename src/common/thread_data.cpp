@@ -10,6 +10,7 @@
 #include "defs.h"
 #include "async_thread_shared.h"
 #include "event.h"
+#include "root.h"
 #include "alloc_wrapper.h"
 
 using namespace std;
@@ -64,7 +65,6 @@ void ThreadData::run() {
         for (int i = 0; i < 256 && (handle_dequeue() || (q_nonempty = false)); i++);
 
         queue_uring();
-        io_uring_submit(&ring);
     }
 }
 
@@ -92,9 +92,9 @@ uint64_t ThreadData::get_tim_id() {
     return tim_id_curr++;
 }
 
-uint64_t ThreadData::co_register(function<void(io_uring_sqe*)> sfunc, coroutine_handle<> handle) {
+uint64_t ThreadData::co_register(function<void(io_uring_sqe*)> sfunc, coroutine_handle<> handle, shared_ptr<PtrMgr> ptl) {
     uint64_t id = get_proc_id();
-    sqes.emplace_back(sfunc, id);
+    sqes.emplace_back(sfunc, id, std::move(ptl));
     readiness_waiters[id].handle = handle;
     return id;
 }
@@ -107,6 +107,23 @@ int ThreadData::co_result(uint64_t id) {
     return readiness_waiters[id].result;
 }
 
+uint64_t ThreadData::co_time(chrono::seconds sec, coroutine_handle<> handle) {
+    uint64_t id = get_proc_id();
+    times.emplace_back(__kernel_timespec {.tv_sec = sec.count(), .tv_nsec = 0}, id);
+    timer_waiters[id] = handle;
+    return id;
+}
+
+void ThreadData::co_deregister_time(uint64_t id) {
+    timer_waiters.erase(id);
+}
+
+void ThreadData::schedule(weak_ptr<task> coro) {
+    per_thread_data[thread].q.push(Task {
+        .ptask = coro
+    });
+}
+
 bool ThreadData::handle_dequeue() {
     PerThread::EventVariant result;
     bool success = per_thread_data[thread].q.try_pop(result);
@@ -116,10 +133,7 @@ bool ThreadData::handle_dequeue() {
 
     visit(overloaded {
         [&] (Root& root) {
-            auto ptr = root.constructor();
-            auto ptask = root.fn(ptr);
-            root_tasks.emplace_back(ptask, ptr);
-            ptask->resume();
+            root.ptr->begin();
         },
         [&] (CqeReady& cqe_notif) {
             if (!(readiness_waiters.contains(cqe_notif.id) && readiness_waiters[cqe_notif.id].handle)) return;
@@ -131,8 +145,14 @@ bool ThreadData::handle_dequeue() {
 
             // TODO activate barrier'd coroutines. Do we need to do this?
         },
-        [] (monostate) {
-
+        [&] (Task& task) {
+            auto ptr = task.ptask.lock();
+            if (ptr)
+                ptr->resume();
+        },
+        [&] (CqeTimer& timer) {
+            if (auto it = timer_waiters.find(timer.id); it != timer_waiters.end() && !it->second.done())
+                it->second.resume();
         }
     }, result);
 
@@ -142,17 +162,40 @@ bool ThreadData::handle_dequeue() {
 void ThreadData::queue_uring() {
     size_t sqes_len = sqes.size();
     for (size_t i = 0; i < 512 && i < sqes_len; i++) {
-        auto& [call, id] = sqes.front();
+        auto& [call, id, lft] = sqes.front();
+
+        if (!readiness_waiters.contains(id)) {
+            sqes.pop_front();
+            continue;
+        }
 
         io_uring_sqe* sqe = io_uring_get_sqe(&ring);
         if (sqe) {
             call(sqe);
             IoUringAttached* attached = new IoUringAttached;
-            attached->data.emplace<CoEvent>(CoEvent{.id = id});
+            attached->data.emplace<CoEvent>(CoEvent{.id = id, .lft = std::move(lft) });
+            readiness_waiters[id].data = attached;
             io_uring_sqe_set_data(sqe, attached);
         }
         sqes.pop_front();
     }
+
+    auto it = times.begin();
+
+    for (size_t idx = 0; it != times.end() && idx < 512; ++idx, ++it) {
+        auto& [timestruct, id] = *it;
+
+        io_uring_sqe* sqe = io_uring_get_sqe(&ring);
+        if (sqe) {
+            io_uring_prep_timeout(sqe, &timestruct, 0, 0);
+            IoUringAttached* attached = new IoUringAttached;
+            attached->data.emplace<Timer>(Timer { .id = id });
+            io_uring_sqe_set_data(sqe, attached);
+        }
+    }
+
+    io_uring_submit(&ring);
+    times.erase(times.begin(), it);
 }
 
 void ThreadData::process_uring() {
@@ -164,32 +207,11 @@ void ThreadData::process_uring() {
 
         IoUringAttached* uringdata = reinterpret_cast<IoUringAttached*>(io_uring_cqe_get_data(ptr));
         visit(overloaded {
-            // [&] (Timer& tim) {
-            //     if (ptr->res == -ETIME) {
-            //         Data data = {
-            //             .ci = {
-            //                 .thread_id = -1,
-            //                 .obj_id = numeric_limits<uint64_t>::max(),
-            //                 .proc_id = numeric_limits<uint64_t>::max()
-            //             },
-            //             .ti = {
-            //                 .obj_id = tim.obj_id,
-            //                 .proc_id = tim.proc_id
-            //             },
-            //             .data = Timeout {
-            //                 .timer_id = tim.timer_id
-            //             }
-            //         };
-            //
-            //         per_thread_data[thread].q.push(data);
-            //     } else if (ptr->res != -ECANCELED) {
-            //         cout << "Unknown timer result: " << ptr->res << endl;
-            //     }
-            // },
-            // [&] (TimerUpdate& tim_upd) {
-            //     if (ptr->res >= 0 && tim_upd.remove)
-            //         timers.erase(tim_upd.timer_id);
-            // },
+            [&] (Timer& tim) {
+                per_thread_data[thread].q.push(CqeTimer {
+                    .id = tim.id
+                });
+            },
             [&] (CoEvent& event) {
                 per_thread_data[thread].q.push(CqeReady {
                     .id = event.id,

@@ -11,6 +11,7 @@
 #include "defs.h"
 #include "event.h"
 #include "coroutine/pinned.h"
+#include "coroutine/allof.h"
 
 #define MAXFRAMELENGTH (size_t)(16 * 1024)
 #define MAXUFRAMELENGTH (size_t)(16384 - 1024) // little bit of margin
@@ -39,6 +40,28 @@ public:
     ~SSLCtx();
 };
 
+class RWBuf : public PtrMgr {
+    char* e_read_, *e_write_;
+public:
+    RWBuf() : PtrMgr() {
+        e_read_ = static_cast<char*>(alloc.bmalloc(1));
+        e_write_ = static_cast<char*>(alloc.bmalloc(1));
+    }
+
+    ~RWBuf() {
+        alloc.bfree(e_read_);
+        alloc.bfree(e_write_);
+    }
+
+    char* get_read() {
+        return e_read_;
+    }
+
+    char* get_write() {
+        return e_write_;
+    }
+};
+
 /*
  * Class for managing TLS connections
  *
@@ -52,8 +75,6 @@ public:
 class TLSSocket : public Event {
 public:
     TLSSocket(vector<shared_ptr<File>> file, bool server);
-
-    ~TLSSocket();
 
     TLSSocket(TLSSocket&& other) = default;
     TLSSocket& operator=(TLSSocket&& other) = default;
@@ -79,7 +100,7 @@ protected:
     BIO *writebuf_, *readbuf_;
     // The write function will take care of the entire buffer
     size_t e_writelen_;
-    char* e_read_, *e_write_;
+    shared_ptr<RWBuf> buffers_ = make_shared<RWBuf>();
     size_t e_read_s_ = 0;
     TLSState state_;
 

@@ -7,35 +7,49 @@
 #include <boost/beast/core/flat_buffer.hpp>
 #include <boost/asio/buffer.hpp>
 
+#include "coroutine/pinned.h"
+#include "readwrite_http.h"
 #include "event.h"
 #include "defs.h"
 
 using namespace std;
+
+class WBuf : public PtrMgr {
+    char* data = nullptr;
+public:
+    ~WBuf() {
+        delete[] data;
+    }
+    char* getData() {
+        return data;
+    }
+
+    void setData(size_t len) {
+        delete[] data;
+        data = new char[len];
+    }
+};
 
 /**
  * @brief Base implementation for HTTP socket reading using Boost.Beast parsers.
  */
 class WebsocketSocket : public Event {
 public:
-    WebsocketSocket(bool tls_enabled = false);
+    WebsocketSocket(ReadWriteHTTP& owner);
 
-    virtual ~WebsocketSocket();
-
-    CallResponse write_frame2(uint64_t id, string& str);
+    pinned<int> write_frame(string& str);
     /**
      * @brief Serializes an HTTP response into the write buffer and starts the write process.
      */
-    CallResponse write_frame(uint64_t, char* buf, size_t len);
+    pinned<int> write_frame(char* buf, size_t len);
 
-    CallResponse read_frame(uint64_t, char** buf);
+    // pinned<bool> read_frame(uint64_t, char** buf);
 
 protected:
-    char headers_[128];
+    variant<ReadWriteBytes, TLSSocket> socket_;
     char** r_buf_;
-    char* w_buf_ = nullptr;
+    shared_ptr<WBuf> w_buf_ = make_shared<WBuf>();
     size_t w_len_;
-    bool read_op_;
-    uint64_t taskid_writer_, taskid_reader_;
 
     enum OpHeader {
         // OR this with the opcode
@@ -67,17 +81,11 @@ protected:
         ControlExtra5
     };
 
-    bool tls_enabled_;
-
-    void arm_write();
-
     enum Type {
         Header,
         Length1,
         Length2,
         Content
     };
-
-    void arm_read(int, int);
 };
 

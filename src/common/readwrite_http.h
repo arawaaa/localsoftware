@@ -17,6 +17,12 @@
 using namespace std;
 namespace http = boost::beast::http;
 
+class Buffer : public PtrMgr {
+    boost::beast::flat_buffer buffer_;
+public:
+    boost::beast::flat_buffer& get_buffer() { return buffer_; }
+};
+
 /**
  * @brief Base implementation for HTTP socket reading using Boost.Beast parsers.
  */
@@ -35,15 +41,15 @@ public:
      */
     pinned<int> write_http(http::response<http::string_body> res);
 
+    friend class WebsocketSocket;
 protected:
     variant<ReadWriteBytes, TLSSocket> socket_;
     unique_ptr<http::request_parser<http::string_body>> parser_;
-    // boost::beast::flat_buffer buffer_;
-    // boost::beast::flat_buffer write_buffer_;
+    shared_ptr<Buffer> buffer_ = make_shared<Buffer>();
 
     bool tls_enabled_;
 
-    bool try_parse(boost::beast::flat_buffer& buffer);
+    bool try_parse();
 
     optional<pair<bool, int>> handle_write(int res);
 };

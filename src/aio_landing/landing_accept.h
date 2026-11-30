@@ -6,6 +6,8 @@
 #include "defs.h"
 #include "http_manager.h"
 #include "coroutine/pinned.h"
+#include "coroutine/allof.h"
+#include "coroutine/anyof.h"
 #include "landing_server.h"
 
 using namespace std;

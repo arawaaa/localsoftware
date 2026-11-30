@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <vector>
+#include <chrono>
 #include <liburing.h>
 
 #include "file.h"
@@ -30,7 +31,10 @@ public:
 
     // co_await liburing calls
     template <typename... Args, typename... FnArgs>
-    readiness_api_awaitable c(void(*liburing)(io_uring_sqe*, Args...), FnArgs... args);
+    static readiness_api_awaitable c(void(*liburing)(io_uring_sqe*, Args...), FnArgs... args);
+
+    template <typename... Args, typename... FnArgs>
+    static readiness_api_awaitable c_wp(shared_ptr<PtrMgr> lifetime, void(*liburing)(io_uring_sqe*, Args...), FnArgs... args);
 
 protected:
     vector<shared_ptr<File>> files_;

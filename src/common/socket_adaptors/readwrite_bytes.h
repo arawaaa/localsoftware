@@ -13,7 +13,7 @@ class ReadWriteBytes : public Event {
 public:
     ReadWriteBytes(vector<shared_ptr<File>> file);
 
-    pinned<int> read(void* buf, size_t len, bool read_all = true);
+    pinned<int> read(shared_ptr<PtrMgr> ptr_lifetime, void* buf, size_t len, bool read_all = true);
 
-    pinned<int> write(void* buf, size_t len);
+    pinned<int> write(shared_ptr<PtrMgr> ptr_lifetime, void* buf, size_t len);
 };

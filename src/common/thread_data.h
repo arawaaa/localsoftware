@@ -33,17 +33,11 @@ class ThreadData {
     io_uring ring;
     io_uring_cqe *cqe = nullptr;
 
-    typedef unordered_map<uint64_t, CallDataThreaded> CallMap;
-    typedef unordered_map<uint64_t, ObjectDataThreaded> ObjectMap;
-    typedef unordered_map<uint64_t, TimerData> TimerMap;
-
-    // TODO clean this up as well when we delete objects
-    CallMap proc_to_dat;
-    ObjectMap obj_info;
-    TimerMap timers;
     map<uint64_t, list<pair<uint64_t, uint64_t>>> also_notify;
     unordered_map<uint64_t, Waiters> readiness_waiters;
-    deque<tuple<function<void(io_uring_sqe*)>, uint64_t>> sqes;
+    unordered_map<uint64_t, coroutine_handle<>> timer_waiters;
+    deque<tuple<function<void(io_uring_sqe*)>, uint64_t, shared_ptr<PtrMgr>>> sqes;
+    deque<tuple<__kernel_timespec, uint64_t>> times;
 
     // HACK Need better method for initiating root events
     vector<pair<shared_ptr<task>, shared_ptr<Event>>> root_tasks;
@@ -77,11 +71,17 @@ public:
     /*
      * Add new uring awaitable, return id handle
      */
-    uint64_t co_register(function<void(io_uring_sqe*)> sfunc, coroutine_handle<> handle);
+    uint64_t co_register(function<void(io_uring_sqe*)> sfunc, coroutine_handle<> handle, shared_ptr<PtrMgr> ptl);
 
     void co_deregister(uint64_t id);
 
     int co_result(uint64_t id);
+
+    uint64_t co_time(chrono::seconds sec, coroutine_handle<> handle);
+
+    void co_deregister_time(uint64_t id);
+
+    void schedule(weak_ptr<task> coro);
 
 private:
     /*

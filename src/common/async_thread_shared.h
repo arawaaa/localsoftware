@@ -10,9 +10,11 @@
 
 // Workqueue types
 
+typedef function<shared_ptr<Event>()> ConstructFunc;
+class RootNode;
+
 struct Root {
-    ConstructFunc constructor;
-    function<shared_ptr<task>(shared_ptr<Event>)> fn;
+    RootNode* ptr;
 };
 
 struct CqeReady {
@@ -20,10 +22,18 @@ struct CqeReady {
     int result;
 };
 
+struct Task {
+    weak_ptr<task> ptask;
+};
+
+struct CqeTimer {
+    uint64_t id;
+};
+
 // ThreadData internal
 
 struct alignas(hardware_destructive_interference_size) PerThread {
-    typedef variant<Root, CqeReady> EventVariant;
+    typedef variant<Root, CqeReady, Task, CqeTimer> EventVariant;
     typedef oneapi::tbb::concurrent_bounded_queue<EventVariant> WorkQueue;
     WorkQueue q;
 
@@ -47,4 +57,5 @@ struct IdBlocks {
 struct Waiters {
     int result;
     coroutine_handle<> handle;
+    IoUringAttached* data;
 };

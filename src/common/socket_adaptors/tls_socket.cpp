@@ -10,6 +10,7 @@
 #include "readwrite_bytes.h"
 #include "event.h"
 #include "async_handler.h"
+#include "coroutine/branch_wrappers.h"
 
 #define MAXFRAMELENGTH (size_t)(16 * 1024)
 #define MAXUFRAMELENGTH (size_t)(16384 - 1024) // little bit of margin
@@ -52,14 +53,6 @@ TLSSocket::TLSSocket(vector<shared_ptr<File>> file, bool server)
     : Event(file), socket_(file), server_(server)
 {
     openssl_setup();
-
-    e_read_ = static_cast<char*>(alloc.bmalloc(1));
-    e_write_ = static_cast<char*>(alloc.bmalloc(1));
-}
-
-TLSSocket::~TLSSocket() {
-    alloc.bfree(e_read_);
-    alloc.bfree(e_write_);
 }
 
 void TLSSocket::openssl_setup() {
@@ -86,12 +79,8 @@ pinned<int> TLSSocket::read(char* buf, size_t len, bool read_all) {
         // If bytes are read, it will not have an error
         switch (SSL_get_error(ssl_(), ret)) {
             case SSL_ERROR_WANT_READ:
-                if (BIO_ctrl_pending(writebuf_) && !(co_await socket_write())) {
+                if (auto [rsuc, wsuc] = co_await coro_util::all_of(socket_read(), socket_write()); !rsuc || !wsuc)
                     co_return -1;
-                }
-                if (!co_await socket_read()) {
-                    co_return -1;
-                }
                 break;
             case SSL_ERROR_NONE:
                 break; // Obtain remaining bytes
@@ -116,11 +105,8 @@ pinned<int> TLSSocket::write(char* buf, size_t len) {
 
         switch (SSL_get_error(ssl_(), ret)) {
             case SSL_ERROR_WANT_READ:
-                if (BIO_ctrl_pending(writebuf_) && !co_await socket_write()) {
+                if (auto [rsuc, wsuc] = co_await coro_util::all_of(socket_read(), socket_write()); !rsuc || !wsuc)
                     co_return -1;
-                } else if (!co_await socket_read()){
-                    co_return -1;
-                }
                 break;
             case SSL_ERROR_NONE:
                 if (BIO_ctrl_pending(writebuf_) && !co_await socket_write()) {
@@ -137,23 +123,16 @@ pinned<int> TLSSocket::write(char* buf, size_t len) {
 }
 
 pair<size_t&, char*> TLSSocket::get_e_read() {
-    return {e_read_s_, e_read_};
+    return {e_read_s_, buffers_->get_read()};
 }
 
 pinned<bool> TLSSocket::handle_handshake() {
     while (state_ != TLSState::Full) {
         int ec = server_ ? SSL_accept(ssl_()) : SSL_connect(ssl_());
         if (SSL_get_error(ssl_(), ec) == SSL_ERROR_WANT_READ) {
-            bool success = true;
-            if (BIO_ctrl_pending(writebuf_)) {
-                success = co_await socket_write();
-            }
+            auto [rsuc, wsuc] = co_await coro_util::all_of(socket_read(), socket_write());
 
-            if (!success)
-                co_return false;
-
-            success = co_await socket_read();
-            if (!success)
+            if (!rsuc || !wsuc)
                 co_return false;
         } else if (SSL_get_error(ssl_(), ec) != SSL_ERROR_NONE) {
             ERR_print_errors_fp(stderr);
@@ -169,13 +148,16 @@ pinned<bool> TLSSocket::handle_handshake() {
 // TODO Make these functions shared tasks to allow full-duplex socket usage!
 
 pinned<bool> TLSSocket::socket_read() {
-    int reads = co_await socket_.read(e_read_, MAXFRAMELENGTH - e_read_s_, false);
+    int reads = co_await socket_.read(buffers_, buffers_->get_read(), MAXFRAMELENGTH - e_read_s_, false);
     co_return reads > 0 && (e_read_s_ += reads);
 }
 
 pinned<bool> TLSSocket::socket_write() {
-    BIO_read_ex(writebuf_, e_write_, MAXFRAMELENGTH , &e_writelen_);
-    int written = co_await socket_.write(e_write_, e_writelen_);
+    if (!BIO_ctrl_pending(writebuf_))
+        co_return true;
+
+    BIO_read_ex(writebuf_, buffers_->get_write(), MAXFRAMELENGTH , &e_writelen_);
+    int written = co_await socket_.write(buffers_, buffers_->get_write(), e_writelen_);
     co_return written > 0;
 }
 

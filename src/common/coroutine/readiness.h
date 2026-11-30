@@ -21,8 +21,11 @@ struct readiness_api_awaitable {
     uint64_t id;
     ThreadData* data;
     function<void(io_uring_sqe*)> submit_func;
+    shared_ptr<PtrMgr> ptr_lifetime;
 
-    readiness_api_awaitable(function<void(io_uring_sqe*)>&& sfunc);
+    readiness_api_awaitable(function<void(io_uring_sqe*)> sfunc);
+
+    readiness_api_awaitable(shared_ptr<PtrMgr> lifetime, function<void(io_uring_sqe*)> sfunc);
 
     readiness_api_awaitable(readiness_api_awaitable& other) = delete;
     readiness_api_awaitable& operator=(readiness_api_awaitable& other) = delete;
@@ -57,6 +60,3 @@ struct readiness_api_awaitable {
  * control to this coroutine. When we then call await_resume, we will check
  * each awaitable, and return the stored value for the first complete one.
  */
-struct AnyOf {
-
-};

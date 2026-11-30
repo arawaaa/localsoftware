@@ -13,9 +13,9 @@ if(ipo_supported)
     set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
 endif()
 
-add_compile_options(-Wno-interference-size -fsanitize=address)
+add_compile_options(-Wno-interference-size -fsanitize=address,undefined)
 
-add_link_options(-fsanitize=address)
+add_link_options(-fsanitize=address,undefined)
 
 find_package(Boost REQUIRED system json)
 

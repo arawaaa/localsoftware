@@ -15,6 +15,7 @@
 #include "thread_data.h"
 #include "async_thread_shared.h"
 #include "coroutine/task.h"
+#include "root.h"
 
 using namespace std;
 
@@ -45,8 +46,7 @@ public:
      * The object is owned by the caller, it's expected this function
      * is long-lived.
      */
-    template <typename Obj, typename... Args>
-    void compute_root(function<shared_ptr<task>(shared_ptr<Event>)> fn, Args&&... args);
+    void root_node(RootNode* rn);
 
 private:
     uint64_t get_proc_id();
@@ -79,6 +79,4 @@ private:
 
     map<type_index, vector<shared_ptr<Event>>> root_events_;
 };
-
-#include "async_handler.t.cpp"
 

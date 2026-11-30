@@ -31,6 +31,12 @@ SSL_CTX* AsyncHandler::get_tls_ctx() {
     return tls_ctx_;
 }
 
+void AsyncHandler::root_node(RootNode* rn) {
+    per_thread_data[pt_idx].q.push(Root {
+        .ptr = rn
+    });
+}
+
 uint64_t AsyncHandler::get_proc_id() {
     if (r_proc_id_curr == r_proc_id_base + 1000 || !r_p_init) {
         r_proc_id_base = r_proc_id_curr = 1000 * blocks.proc_block_++;
