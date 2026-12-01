@@ -74,12 +74,12 @@ pinned<void> LandingAccept::start() {
         if (it == servers_.end()) {
             // How do you in-place construct a deeply nested vector element. Very ugly!?
             servers_.emplace_back(in_place, piecewise_construct,
-                                  forward_as_tuple(std::move(client_file), use_tls_, &http_manager_),
+                                  forward_as_tuple(std::move(client_file), use_tls_, &http_manager_, ip_str),
                                   forward_as_tuple(nullopt));
             it = --servers_.end();
         } else {
             it->emplace(piecewise_construct,
-                        forward_as_tuple(std::move(client_file), use_tls_, &http_manager_),
+                        forward_as_tuple(std::move(client_file), use_tls_, &http_manager_, ip_str),
                         forward_as_tuple(nullopt));
         }
 

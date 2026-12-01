@@ -27,7 +27,6 @@ cd ..
 
 # Transfer (ls-lp is a ssh alias for my server)
 scp -r $path \
-    src/bandwidth_monitor/monitoringindex.html \
     src/reverse_proxy/proxyindex.html \
     src/reverse_proxy/proxy.config \
     config/localsoftware.service \

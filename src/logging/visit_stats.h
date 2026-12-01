@@ -14,7 +14,7 @@ using namespace std;
 class VisitStats {
     vector<pair<string, unordered_map<string, list<pair<time_t, uint64_t>>>>> visits_;
     mutex access;
-    const time_t delta = 240;
+    const time_t delta = 60 * 120;
 
     VisitStats() {}
 public:

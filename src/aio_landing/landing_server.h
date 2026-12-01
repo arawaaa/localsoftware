@@ -27,7 +27,7 @@ class AioLandingHTTP : public Event {
     template<class... Ts>
     struct overloaded : Ts... { using Ts::operator()...; };
 public:
-    AioLandingHTTP(vector<shared_ptr<File>> file, bool enable_tls, const HTTPManager* http_manager);
+    AioLandingHTTP(vector<shared_ptr<File>> file, bool enable_tls, const HTTPManager* http_manager, const string& ip);
 
     pinned<int> start();
 
@@ -73,11 +73,8 @@ private:
 
     ifstream log_;
     variant<ReadWriteHTTP, WebsocketSocket> network_;
-    static constexpr __kernel_timespec ts = {.tv_sec = 180, .tv_nsec=0};
-    bool op_read_;
+    string addr_;
     const HTTPManager* http_manager_;
-    uint64_t timer_ = 0;
-    int return_code_;
 
     static constexpr char const* GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     static constexpr uint64_t marker[3] = {0xFFFFFFFFFFFFFFFFULL, 0xFFFFFFFFFFFFFFFFULL, 0xFFFFFFFFFFFFFFFFULL};

@@ -6,11 +6,9 @@ rm -rf /srv/rp
 rm -rf /var/log/wlan_monitor
 
 mv /home/arsrv/client /srv/landing
-mkdir -p /srv/bwith
 mkdir -p /srv/rp
 mkdir -p /etc/localsoftware
 
-mv /home/arsrv/monitoringindex.html /srv/bwith/index.html
 mv /home/arsrv/proxyindex.html /srv/rp/index.html
 
 mv /home/arsrv/proxy.config /etc/localsoftware/proxy.config

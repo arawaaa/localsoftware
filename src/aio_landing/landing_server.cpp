@@ -16,10 +16,11 @@ using namespace std::chrono_literals;
 
 // TODO Reimplement timeouts with AnyOf
 
-AioLandingHTTP::AioLandingHTTP(vector<shared_ptr<File>> file, bool enable_tls, const HTTPManager* http_manager)
+AioLandingHTTP::AioLandingHTTP(vector<shared_ptr<File>> file, bool enable_tls, const HTTPManager* http_manager, const string& ip)
     : Event(file),
-    http_manager_(http_manager),
-    network_(in_place_type<ReadWriteHTTP>, file, enable_tls)
+    network_(in_place_type<ReadWriteHTTP>, file, enable_tls),
+    addr_(ip),
+    http_manager_(http_manager)
 {
 }
 
@@ -56,6 +57,8 @@ pinned<int> AioLandingHTTP::start() {
 
         if (!ptr)
             co_return err;
+
+        cout << addr_ << ": " << ptr->get().method_string() << ' ' << ptr->get().target() << endl;
 
         auto ws_res = check_upgrade(ptr->get());
         int write_cd;
