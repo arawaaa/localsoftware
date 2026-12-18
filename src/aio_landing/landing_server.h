@@ -6,7 +6,7 @@
 #include "event.h"
 #include "defs.h"
 #include "http_manager.h"
-#include "readwrite_http.h"
+#include "socket_adaptors/readwrite_http.h"
 #include "socket_adaptors/websocket_socket.h"
 #include "coroutine/pinned.h"
 

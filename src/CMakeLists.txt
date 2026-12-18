@@ -3,7 +3,7 @@ add_subdirectory(alloc)
 add_subdirectory(common)
 add_subdirectory(aio_landing)
 
-add_executable(localsoftware localsoftware.cpp start_servers.cpp)
+add_executable(localsoftware localsoftware.cpp start_servers.cpp logger.cpp RE_runner.cpp)
 
 if(LOCAL)
     target_compile_definitions(localsoftware PUBLIC ISLOCAL)

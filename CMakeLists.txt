@@ -24,6 +24,8 @@ find_package(OpenSSL 3.5.9 REQUIRED COMPONENTS Crypto SSL)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(uring REQUIRED IMPORTED_TARGET liburing)
 
+pkg_check_modules(pcre2 REQUIRED IMPORTED_TARGET libpcre2-8)
+
 # OneAPI Threading Building Blocks
 find_package(TBB REQUIRED)
 

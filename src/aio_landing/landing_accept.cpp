@@ -8,7 +8,7 @@
 
 #include "landing_accept.h"
 #include "landing_server.h"
-#include "readwrite_http.h"
+#include "socket_adaptors/readwrite_http.h"
 #include "s40_client.h"
 
 using namespace std;

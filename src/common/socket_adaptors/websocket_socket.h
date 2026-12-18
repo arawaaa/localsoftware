@@ -8,7 +8,7 @@
 #include <boost/asio/buffer.hpp>
 
 #include "coroutine/pinned.h"
-#include "readwrite_http.h"
+#include "socket_adaptors/readwrite_http.h"
 #include "event.h"
 #include "defs.h"
 

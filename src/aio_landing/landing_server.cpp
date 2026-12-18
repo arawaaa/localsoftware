@@ -9,7 +9,7 @@
 #include "errno.h"
 #include "defs.h"
 #include "coroutine/branch_wrappers.h"
-#include "readwrite_http.h"
+#include "socket_adaptors/readwrite_http.h"
 
 using namespace std;
 using namespace std::chrono_literals;
