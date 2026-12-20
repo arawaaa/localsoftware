@@ -41,13 +41,13 @@ int setup_server_socket(int port) {
     return server_fd;
 }
 
-shared_ptr<File> encapsulate(int port, bool dual_stack = true) {
+File encapsulate(int port, bool dual_stack = true) {
     int fd = setup_server_socket(port);
 
     if (fd < 0)
         throw runtime_error("Unable to create fd");
 
-    return make_shared<File>(fd);
+    return File(fd);
 }
 
 StartServers::StartServers(const Configuration& config)
@@ -59,9 +59,9 @@ StartServers::StartServers(const Configuration& config)
 void StartServers::begin() {
     http_.start().then([] () {
         cerr << "HTTP server error" << endl;
-    }).detach();
+    }).start();
 
     https_.start().then([] () {
         cerr << "HTTPS server error" << endl;
-    }).detach();
+    }).start();
 }

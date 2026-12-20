@@ -20,7 +20,13 @@ class Regex {
 public:
     Regex(const string& pattern);
 
+    Regex();
+
     ~Regex();
+
+    Regex(Regex&& other);
+
+    Regex& operator=(Regex&& other);
 
     variant<Match, Error> match(const string_view& view);
 };

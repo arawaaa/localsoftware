@@ -56,6 +56,11 @@ void pinned<T>::resume() {
 }
 
 template <typename T>
+Token<pinned<T>> pinned<T>::start() {
+    return Token(*this);
+}
+
+template <typename T>
 void pinned<T>::detach() {
     if (handle && handle.done()) {
         handle.destroy();
@@ -80,8 +85,6 @@ pinned<void> pinned<T>::then(function<void(T)> on_completion) {
     auto task = [](function<void(T)> completion_cb, pinned<T> task) mutable -> pinned<void> {
         completion_cb(co_await task);
     }(std::move(on_completion), std::move(*this));
-
-    task.resume();
 
     return task;
 }

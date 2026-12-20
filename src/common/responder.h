@@ -11,9 +11,14 @@ namespace http = boost::beast::http;
 
 class Responderi {
 public:
-    virtual string get_regex() const = 0;
+    // Regex string, number of capturing groups
+    virtual tuple<string, int> get_regex() const = 0;
 
-    virtual pinned<variant<int, http::response<http::string_body>>> resolve(http::request<http::string_body> req);
+    virtual void set_regex_pos(size_t pos) = 0;
+
+    virtual pinned<variant<int, http::response<http::string_body>>> resolve(http::request<http::string_body> req) = 0;
+
+    virtual ~Responderi() = default;
 };
 
 /*
@@ -33,6 +38,7 @@ template <typename Fun>
 class Responder : public Responderi {
     Fun f;
     string address;
+    size_t pos;
 
     void escape_str(const string& to_escape, string& to_append) {
         to_append.reserve(to_append.size() + static_cast<size_t>(1.8 * address.size()));
@@ -56,10 +62,13 @@ public:
     }
 
     Responder(Fun&& callable): f(std::forward<Fun>(callable)) {
-        address = "*";
+        address = ".*";
     }
 
-    string get_regex() const override { return address; }
+    tuple<string, int> get_regex() const override { return {address, 0}; }
+
+    // The position in the returned array that represents our outer capture group
+    void set_regex_pos(size_t pos) override { this->pos = pos; }
 
     pinned<variant<int, http::response<http::string_body>>> resolve(http::request<http::string_body> req) override {
         co_return co_await f(req);

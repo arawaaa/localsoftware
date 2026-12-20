@@ -13,9 +13,11 @@ void RERunner::run_and_display(string pattern, string target) {
     }
 }
 
-void RERunner::print_list(vector<Capture> matches, string before) {
+void RERunner::print_list(vector<optional<Capture>> matches, string before) {
     for (auto& cap : matches) {
-        cout << before << (cap.element.empty() ? "\x1b[33m(Empty)\x1b[0m" : cap.element) << " at " << cap.idx_in_target << endl;
-        print_list(cap.captures, before + "\t");
+        if (cap.has_value())
+            cout << before << (cap.value().element.empty() ? "\x1b[33m(Empty)\x1b[0m" : cap.value().element) << " at " << cap.value().idx_in_target << endl;
+        else
+            cout << "No Match" << endl;
     }
 }

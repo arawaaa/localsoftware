@@ -10,7 +10,6 @@
 #include <openssl/ssl.h>
 #include <openssl/err.h>
 
-#include "event.h"
 #include "defs.h"
 #include "thread_data.h"
 #include "async_thread_shared.h"

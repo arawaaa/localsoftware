@@ -13,7 +13,7 @@
 #include "common/http_manager.cpp"
 #include "reverse_proxy_manager.cpp"
 
-class ReverseProxyServer : public Event {
+class ReverseProxyServer {
 public:
     ReverseProxyServer(vector<shared_ptr<File>> file, const HTTPManager& http_manager, ReverseProxyManager& proxy_manager)
         : Event(file), http_manager_(http_manager), proxy_manager_(proxy_manager)

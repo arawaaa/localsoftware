@@ -14,13 +14,12 @@
 using namespace std;
 using namespace std::chrono_literals;
 
-// TODO Reimplement timeouts with AnyOf
+// TODO Include connection-specific http handling logic here, including keep-alive headers
 
-AioLandingHTTP::AioLandingHTTP(vector<shared_ptr<File>> file, bool enable_tls, const HTTPManager* http_manager, const string& ip)
-    : Event(file),
-    network_(in_place_type<ReadWriteHTTP>, file, enable_tls),
+AioLandingHTTP::AioLandingHTTP(File file, bool enable_tls, HttpInterface* hi, const string& ip)
+    : network_(in_place_type<ReadWriteHTTP>, std::move(file), enable_tls),
     addr_(ip),
-    http_manager_(http_manager)
+    http11handler_(hi)
 {
 }
 
@@ -61,22 +60,31 @@ pinned<int> AioLandingHTTP::start() {
         cout << addr_ << ": " << ptr->get().method_string() << ' ' << ptr->get().target() << endl;
 
         auto ws_res = check_upgrade(ptr->get());
-        int write_cd;
 
         if (ws_res) {
             switch_to_ws = true;
-            write_cd = co_await get<ReadWriteHTTP>(network_).write_http(
+            int write_cd = co_await get<ReadWriteHTTP>(network_).write_http(
                 ws_res.value());
-        } else {
-            write_cd = co_await get<ReadWriteHTTP>(network_).write_http(
-                http_manager_->handle_request(ptr->get()));
+
+            if (write_cd <= 0)
+                co_return write_cd;
+
+            co_return co_await live_logging();
         }
+
+        auto maybe = http11handler_->service(ptr->get());
+        if (!maybe) {
+            // close connection
+        }
+
+        int write_cd = co_await get<ReadWriteHTTP>(network_).write_http(
+            get<1>(co_await maybe.value()));
 
         if (write_cd <= 0)
             co_return write_cd;
     }
 
-    co_return co_await live_logging();
+    co_return 0;
 }
 
 optional<http::response<http::string_body>> AioLandingHTTP::check_upgrade(parser_rt& req) {

@@ -9,7 +9,6 @@
 
 #include "defs.h"
 #include "async_thread_shared.h"
-#include "event.h"
 #include "root.h"
 #include "alloc_wrapper.h"
 
@@ -124,6 +123,12 @@ void ThreadData::schedule(weak_ptr<task> coro) {
     });
 }
 
+void ThreadData::schedule(coroutine_handle<> coro) {
+    per_thread_data[thread].q.push(TaskHandle {
+        .ptask = coro
+    });
+}
+
 bool ThreadData::handle_dequeue() {
     PerThread::EventVariant result;
     bool success = per_thread_data[thread].q.try_pop(result);
@@ -149,6 +154,9 @@ bool ThreadData::handle_dequeue() {
             auto ptr = task.ptask.lock();
             if (ptr)
                 ptr->resume();
+        },
+        [&] (TaskHandle& task) {
+            task.ptask.resume();
         },
         [&] (CqeTimer& timer) {
             if (auto it = timer_waiters.find(timer.id); it != timer_waiters.end() && !it->second.done())

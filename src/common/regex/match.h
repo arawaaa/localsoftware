@@ -9,12 +9,9 @@
 
 using namespace std;
 
-class Regex;
-
 struct Capture {
     string_view element;
     size_t idx_in_target;
-    vector<Capture> captures;
 };
 
 class Match {
@@ -23,7 +20,7 @@ class Match {
     string_view target;
 
 public:
-    vector<Capture> get_matches();
+    vector<optional<Capture>> get_matches();
 
     Match(Match& other) = delete;
     Match& operator=(Match& other) = delete;

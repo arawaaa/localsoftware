@@ -4,6 +4,7 @@
 #include "anyof.h"
 #include "pinned.h"
 #include "time_readiness.h"
+#include "readiness.h"
 
 struct coro_util {
     template <typename ...Ts>
@@ -20,5 +21,23 @@ struct coro_util {
 
     static pinned<void> timer(chrono::seconds s) {
         co_await readiness_time_awaitable(s);
+    }
+
+    template <typename... Args, typename... FnArgs>
+    static pinned<int> c(void(*liburing)(io_uring_sqe*, Args...), FnArgs... args) {
+        auto f = [args..., liburing](io_uring_sqe* sqe) mutable {
+            liburing(sqe, args...);
+        };
+
+        co_return co_await readiness_api_awaitable(f);
+    }
+
+    template <typename... Args, typename... FnArgs>
+    static pinned<int> c_wp(shared_ptr<PtrMgr> lifetime, void(*liburing)(io_uring_sqe*, Args...), FnArgs... args) {
+        auto f = [args..., liburing](io_uring_sqe* sqe) mutable {
+            liburing(sqe, args...);
+        };
+
+        co_return co_await readiness_api_awaitable(std::move(lifetime), f);
     }
 };

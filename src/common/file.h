@@ -1,32 +1,40 @@
 #pragma once
 
+#include <atomic>
 #include <unistd.h>
 
-/**
- * @brief Convenience class to encapsulate a file descriptor.
- * Handles automatic closure of the descriptor upon destruction.
+using namespace std;
+
+struct CBlock {
+    atomic<int> rc;
+    int fd;
+
+    CBlock(int fd): fd(fd), rc(1) { }
+};
+
+/*
+ * Abstraction like shared_ptr<FileDescriptor>, so not safe in concurrent
+ * calls to member functions. An object should only be used by one thread,
+ * but different objects referencing the same ref block can be used by different
+ * threads
  */
+
 class File {
 public:
     explicit File(int fd);
     
     ~File();
 
-    // Move-only semantics
-    File(const File&) = delete;
-    File& operator=(const File&) = delete;
+    File(const File& other);
+
+    File& operator=(const File& other);
     
     File(File&& other) noexcept;
     
     File& operator=(File&& other) noexcept;
 
-    /**
-     * @brief Overloaded operator() to retrieve the raw file descriptor.
-     */
     int operator()() const;
 
-    int get() const;
-
 private:
-    int fd_;
+    CBlock* block;
 };

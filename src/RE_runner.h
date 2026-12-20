@@ -7,5 +7,5 @@ public:
     void run_and_display(string pattern, string target);
 
 private:
-    void print_list(vector<Capture> matches, string before = {});
+    void print_list(vector<optional<Capture>> matches, string before = {});
 };

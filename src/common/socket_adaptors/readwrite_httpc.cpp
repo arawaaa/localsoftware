@@ -8,7 +8,6 @@
 #include <boost/asio/buffer.hpp>
 
 #include "readwrite_bytes.h"
-#include "event.h"
 #include "inet_socket_tls_event.cpp"
 #include "defs.h"
 

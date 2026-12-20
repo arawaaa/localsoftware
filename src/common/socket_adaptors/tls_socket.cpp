@@ -8,7 +8,6 @@
 
 #include "defs.h"
 #include "readwrite_bytes.h"
-#include "event.h"
 #include "async_handler.h"
 #include "coroutine/branch_wrappers.h"
 
@@ -49,8 +48,8 @@ SSLCtx::~SSLCtx() {
     SSL_free(ssl_);
 }
 
-TLSSocket::TLSSocket(vector<shared_ptr<File>> file, bool server)
-    : Event(file), socket_(file), server_(server)
+TLSSocket::TLSSocket(File file, bool server)
+    : socket_(std::move(file)), server_(server)
 {
     openssl_setup();
 }
@@ -67,6 +66,11 @@ void TLSSocket::openssl_setup() {
 }
 
 pinned<int> TLSSocket::read(char* buf, size_t len, bool read_all) {
+    if (state_ == TLSState::Failed)
+        co_return -1;
+    if (state_ == TLSState::Shutdown)
+        co_return 0;
+
     size_t read_position = 0;
     if (state_ == TLSState::WaitHello && !(co_await handle_handshake()))
         co_return -1;
@@ -84,8 +88,13 @@ pinned<int> TLSSocket::read(char* buf, size_t len, bool read_all) {
                 break;
             case SSL_ERROR_NONE:
                 break; // Obtain remaining bytes
-            default:
+            case SSL_ERROR_SSL:
                 ERR_print_errors_fp(stderr);
+                state_ = Failed;
+                co_return -1;
+            case SSL_ERROR_ZERO_RETURN:
+                co_return read_position;
+            default:
                 co_return -1;
         }
     }
@@ -94,6 +103,11 @@ pinned<int> TLSSocket::read(char* buf, size_t len, bool read_all) {
 }
 
 pinned<int> TLSSocket::write(char* buf, size_t len) {
+    if (state_ == TLSState::Failed)
+        co_return -1;
+    if (state_ == TLSState::Shutdown)
+        co_return 0;
+
     size_t write_position = 0;
     if (state_ == TLSState::WaitHello && !(co_await handle_handshake()))
         co_return -1;
@@ -113,13 +127,43 @@ pinned<int> TLSSocket::write(char* buf, size_t len) {
                     co_return -1;
                 }
                 break;
-            default:
+            case SSL_ERROR_SSL:
                 ERR_print_errors_fp(stderr);
+                state_ = Failed;
+                co_return -1;
+            default:
                 co_return -1;
         }
     }
 
     co_return write_position;
+}
+
+pinned<void> TLSSocket::close_connection() {
+    if (state_ != TLSState::Failed) {
+        state_ = TLSState::Shutdown;
+        SSL_shutdown(ssl_());
+        int ret;
+        do {
+            ret = SSL_shutdown(ssl_());
+
+            if (ret < 0) {
+                switch (SSL_get_error(ssl_(), ret)) {
+                    case SSL_ERROR_WANT_READ:
+                        if (auto [rsuc, wsuc] = co_await coro_util::all_of(socket_read(), socket_write()); !rsuc || !wsuc) {
+                            co_await socket_.close_connection();
+                            co_return;
+                        }
+                        break;
+                    default:
+                        co_await socket_.close_connection();
+                        co_return;
+                }
+            }
+        } while (ret != 1);
+    }
+    state_ = TLSState::Shutdown;
+    co_await socket_.close_connection();
 }
 
 pair<size_t&, char*> TLSSocket::get_e_read() {

@@ -20,7 +20,7 @@ namespace http = boost::beast::http;
 /**
  * @brief Base implementation for HTTP client reading using Boost.Beast parsers.
  */
-class ReadWriteHTTPC : public Event {
+class ReadWriteHTTPC {
 public:
     ReadWriteHTTPC(vector<shared_ptr<File>> file, bool use_ssl = false);
 

@@ -12,6 +12,14 @@ using namespace std;
 
 // Class is not thread-safe, use pinned_shared for multithreading
 
+template <typename PinT>
+struct Token {
+    Token(PinT& taskt) {
+        tdata->schedule(taskt.handle);
+        taskt.detach();
+    }
+};
+
 struct handoff {
     bool destroy_on_end;
     coroutine_handle<> continuation;
@@ -83,6 +91,8 @@ struct pinned : task {
      * TODO: only for calling after initial suspend, will skip over any co_awaits
      */
     void resume() override;
+
+    Token<pinned<T>> start();
 
     /*
      * Coroutine is either finished (and suspended) or it is not finished.
@@ -170,6 +180,10 @@ struct pinned<void> : task {
 
     void resume() override {
         handle.resume();
+    }
+
+    Token<pinned<void>> start() {
+        return Token(*this);
     }
 
     void detach() {

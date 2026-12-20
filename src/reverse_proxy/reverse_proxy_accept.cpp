@@ -15,7 +15,7 @@
 using namespace std;
 constexpr string password = "arnavopenclaw";
 
-class ReverseProxyAccept : public Event {
+class ReverseProxyAccept {
 public:
     // Takes ownership of the listening server socket file descriptor
     ReverseProxyAccept(vector<shared_ptr<File>> server_file, const string& base_dir)

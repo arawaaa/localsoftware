@@ -1,4 +1,5 @@
 #include "match.h"
+#include <iostream>
 
 Match::Match(int matches, pcre2_match_data* match_data, string_view target):
 matches(matches),
@@ -7,7 +8,7 @@ target(target)
 {
 }
 
-vector<Capture> Match::get_matches() {
+vector<optional<Capture>> Match::get_matches() {
     if (!match_data)
         return {};
 
@@ -17,32 +18,16 @@ vector<Capture> Match::get_matches() {
     if (!pairs)
         return {};
 
-    vector<Capture> captures;
-    stack<Capture*> top_capture;
+    vector<optional<Capture>> captures;
 
     for (uint32_t i = 1; i < pairs; i++) {
-        while (!top_capture.empty()) {
-            auto top = top_capture.top();
-            if (ovector[2 * i] >= (top->idx_in_target + top->element.size())) {
-                top_capture.pop();
-            } else {
-                top->captures.push_back(Capture {
-                    .element = target.subview(ovector[2 * i], ovector[2 * i + 1] - ovector[2 * i]),
-                    .idx_in_target = ovector[2 * i]
-                });
-
-                top_capture.push(&top->captures.back());
-                break;
-            }
-        }
-
-        if (top_capture.empty()) {
-            captures.push_back(Capture {
-                .element = target.subview(ovector[2 * i], ovector[2 * i + 1] - ovector[2 * i]),
+        if (ovector[2 * i] != PCRE2_UNSET || ovector[2 * i + 1] != PCRE2_UNSET) {
+            captures.emplace_back(Capture {
+                .element = target.subview(ovector[2 * i], ovector[2 * i + 1]),
                 .idx_in_target = ovector[2 * i]
             });
-
-            top_capture.push(&captures.back());
+        } else {
+            captures.emplace_back(nullopt);
         }
     }
 
@@ -65,6 +50,7 @@ target(other.target) {
 Match& Match::operator=(Match&& other) {
     matches = other.matches;
     target = other.target;
+    pcre2_match_data_free(match_data);
     match_data = other.match_data;
     other.match_data = nullptr;
     other.matches = 0;

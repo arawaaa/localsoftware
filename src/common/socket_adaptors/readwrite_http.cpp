@@ -10,17 +10,16 @@
 #include <boost/optional/optional_io.hpp>
 #include <variant>
 
-#include "event.h"
+#include "file.h"
 #include "defs.h"
 #include "exceptions/parser_error.h"
 
 using namespace std;
 namespace http = boost::beast::http;
 
-ReadWriteHTTP::ReadWriteHTTP(vector<shared_ptr<File>> file, bool use_ssl)
-    : Event(file),
-    socket_(use_ssl ? variant<ReadWriteBytes, TLSSocket>(in_place_type<TLSSocket>, file, true) :
-        variant<ReadWriteBytes, TLSSocket>(in_place_type<ReadWriteBytes>, file)
+ReadWriteHTTP::ReadWriteHTTP(File file, bool use_ssl)
+    : socket_(use_ssl ? variant<ReadWriteBytes, TLSSocket>(in_place_type<TLSSocket>, std::move(file), true) :
+        variant<ReadWriteBytes, TLSSocket>(in_place_type<ReadWriteBytes>, std::move(file))
     ),
     tls_enabled_(use_ssl)
 {
@@ -75,6 +74,14 @@ pinned<int> ReadWriteHTTP::write_http(http::response<http::string_body> res) {
         co_return co_await get<TLSSocket>(socket_).write((char*)buffer->get_buffer().data().data(), buffer->get_buffer().size());
     } else {
         co_return co_await get<ReadWriteBytes>(socket_).write(buffer, buffer->get_buffer().data().data(), buffer->get_buffer().size());
+    }
+}
+
+pinned<void> ReadWriteHTTP::end_session() {
+    if (holds_alternative<TLSSocket>(socket_)) {
+        co_await get<TLSSocket>(socket_).write((char*)buffer_->get_buffer().data().data(), buffer_->get_buffer().size());
+    } else {
+        co_await get<ReadWriteBytes>(socket_).write(buffer_, buffer_->get_buffer().data().data(), buffer_->get_buffer().size());
     }
 }
 

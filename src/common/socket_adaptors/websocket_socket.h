@@ -1,15 +1,11 @@
 #pragma once
 
-#include <cstdint>
-#include <limits>
-
 #include <boost/beast/http.hpp>
 #include <boost/beast/core/flat_buffer.hpp>
 #include <boost/asio/buffer.hpp>
 
 #include "coroutine/pinned.h"
 #include "socket_adaptors/readwrite_http.h"
-#include "event.h"
 #include "defs.h"
 
 using namespace std;
@@ -33,7 +29,7 @@ public:
 /**
  * @brief Base implementation for HTTP socket reading using Boost.Beast parsers.
  */
-class WebsocketSocket : public Event {
+class WebsocketSocket {
 public:
     WebsocketSocket(ReadWriteHTTP& owner);
 

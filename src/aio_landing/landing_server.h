@@ -1,14 +1,14 @@
 #pragma once
 
-#include <coroutine>
+#include <fstream>
 #include <boost/beast/http/string_body.hpp>
 
-#include "event.h"
 #include "defs.h"
-#include "http_manager.h"
+#include "file.h"
 #include "socket_adaptors/readwrite_http.h"
 #include "socket_adaptors/websocket_socket.h"
 #include "coroutine/pinned.h"
+#include "http_interface.h"
 
 extern const std::string LOG_FILE;
 extern double global_rx_speed;
@@ -23,11 +23,11 @@ struct __attribute__((packed)) LogRecord {
     uint32_t hour;
 };
 
-class AioLandingHTTP : public Event {
+class AioLandingHTTP {
     template<class... Ts>
     struct overloaded : Ts... { using Ts::operator()...; };
 public:
-    AioLandingHTTP(vector<shared_ptr<File>> file, bool enable_tls, const HTTPManager* http_manager, const string& ip);
+    AioLandingHTTP(File file, bool enable_tls, HttpInterface* hi, const string& ip);
 
     pinned<int> start();
 
@@ -74,7 +74,7 @@ private:
     ifstream log_;
     variant<ReadWriteHTTP, WebsocketSocket> network_;
     string addr_;
-    const HTTPManager* http_manager_;
+    HttpInterface* http11handler_;
 
     static constexpr char const* GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     static constexpr uint64_t marker[3] = {0xFFFFFFFFFFFFFFFFULL, 0xFFFFFFFFFFFFFFFFULL, 0xFFFFFFFFFFFFFFFFULL};

@@ -6,7 +6,5 @@ pinned<void> pinned<void>::then(function<void()> on_completion) {
         completion_cb();
     }(std::move(on_completion), std::move(*this));
 
-    task.resume();
-
     return task;
 }

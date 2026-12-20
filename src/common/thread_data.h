@@ -10,7 +10,6 @@
 
 #include "defs.h"
 #include "async_thread_shared.h"
-#include "event.h"
 #include "alloc_wrapper.h"
 
 using namespace std;
@@ -33,22 +32,15 @@ class ThreadData {
     io_uring ring;
     io_uring_cqe *cqe = nullptr;
 
-    map<uint64_t, list<pair<uint64_t, uint64_t>>> also_notify;
     unordered_map<uint64_t, Waiters> readiness_waiters;
     unordered_map<uint64_t, coroutine_handle<>> timer_waiters;
     deque<tuple<function<void(io_uring_sqe*)>, uint64_t, shared_ptr<PtrMgr>>> sqes;
     deque<tuple<__kernel_timespec, uint64_t>> times;
 
-    // HACK Need better method for initiating root events
-    vector<pair<shared_ptr<task>, shared_ptr<Event>>> root_tasks;
-
     uint64_t proc_id_base, proc_id_curr; // Upper bound of block is id_base + 1000
     uint64_t obj_id_base, obj_id_curr;
     uint64_t tim_id_base, tim_id_curr;
     bool o_init = false, p_init = false, t_init = false;
-
-    // HACK interop
-    uint64_t co_obj_id, co_proc_id;
 
     vector<PerThread>& per_thread_data;
     IdBlocks& blocks;
@@ -82,6 +74,8 @@ public:
     void co_deregister_time(uint64_t id);
 
     void schedule(weak_ptr<task> coro);
+
+    void schedule(coroutine_handle<> coro);
 
 private:
     /*

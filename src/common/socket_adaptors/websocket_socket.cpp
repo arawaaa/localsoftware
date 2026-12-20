@@ -7,16 +7,16 @@
 #include <boost/beast/core/flat_buffer.hpp>
 #include <boost/asio/buffer.hpp>
 #include <variant>
+#include <limits>
 
 #include "readwrite_bytes.h"
-#include "event.h"
 #include "tls_socket.h"
 #include "defs.h"
 
 using namespace std;
 
 WebsocketSocket::WebsocketSocket(ReadWriteHTTP& owner)
-    : Event(owner.files_), socket_(std::move(owner.socket_))
+    : socket_(std::move(owner.socket_))
 { // Take ownership of sockets
 }
 

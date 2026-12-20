@@ -243,6 +243,7 @@ main(int argc, char **argv)
 
   for (int i = 0; i < rc; i++)
   {
+    printf("%2d", (int)ovector[2*i]);
     PCRE2_SPTR substring_start = subject + ovector[2 * i];
     PCRE2_SIZE substring_length = ovector[2 * i + 1] - ovector[2 * i];
     printf("%2d: %.*s\n", i, (int)substring_length, (char *)substring_start);

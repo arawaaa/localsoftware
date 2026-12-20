@@ -8,7 +8,7 @@
 #include <boost/asio/buffer.hpp>
 #include <boost/optional/optional_io.hpp>
 
-#include "event.h"
+#include "file.h"
 #include "defs.h"
 #include "coroutine/pinned.h"
 #include "socket_adaptors/tls_socket.h"
@@ -26,9 +26,9 @@ public:
 /**
  * @brief Base implementation for HTTP socket reading using Boost.Beast parsers.
  */
-class ReadWriteHTTP : public Event {
+class ReadWriteHTTP {
 public:
-    ReadWriteHTTP(vector<shared_ptr<File>> file, bool use_ssl = false);
+    ReadWriteHTTP(File file, bool use_ssl = false);
 
     /**
      * @brief Initiates or restarts the HTTP reading process.
@@ -40,6 +40,8 @@ public:
      * @brief Serializes an HTTP response into the write buffer and starts the write process.
      */
     pinned<int> write_http(http::response<http::string_body> res);
+
+    pinned<void> end_session();
 
     friend class WebsocketSocket;
 protected:

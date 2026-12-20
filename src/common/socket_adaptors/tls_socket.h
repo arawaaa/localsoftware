@@ -1,6 +1,5 @@
 #pragma once
 
-#include <limits>
 #include <memory>
 
 #include <openssl/bio.h>
@@ -9,9 +8,8 @@
 
 #include "readwrite_bytes.h"
 #include "defs.h"
-#include "event.h"
+#include "file.h"
 #include "coroutine/pinned.h"
-#include "coroutine/allof.h"
 
 #define MAXFRAMELENGTH (size_t)(16 * 1024)
 #define MAXUFRAMELENGTH (size_t)(16384 - 1024) // little bit of margin
@@ -72,9 +70,9 @@ public:
  * will need mt_coro_pinned.h to be used for both handshake & regular read/writes
  */
 
-class TLSSocket : public Event {
+class TLSSocket {
 public:
-    TLSSocket(vector<shared_ptr<File>> file, bool server);
+    TLSSocket(File file, bool server);
 
     TLSSocket(TLSSocket&& other) = default;
     TLSSocket& operator=(TLSSocket&& other) = default;
@@ -82,6 +80,8 @@ public:
     pinned<int> read(char* buf, size_t len, bool read_all = true);
 
     pinned<int> write(char* buf, size_t len);
+
+    pinned<void> close_connection();
 
     pair<size_t&, char*> get_e_read();
 
@@ -93,7 +93,8 @@ protected:
     enum TLSState {
         WaitHello,
         Full,
-        Failed
+        Failed,
+        Shutdown
     };
 
     SSLCtx ssl_;

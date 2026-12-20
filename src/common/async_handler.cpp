@@ -89,7 +89,7 @@ AsyncHandler::AsyncHandler(int ts) : per_thread_data(ts) {
         throw runtime_error{"Unable to load private key. Check for certificate / key mismatch."};
     }
 
-
+    SSL_CTX_set_cipher_list(tls_ctx_, "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-CCM:ECDHE-ECDSA-AES128-CCM:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-GCM-SHA256");
     // No session resumption for now
 
     SSL_CTX_set_verify(tls_ctx_, SSL_VERIFY_NONE, NULL);

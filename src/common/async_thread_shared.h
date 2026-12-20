@@ -26,6 +26,10 @@ struct Task {
     weak_ptr<task> ptask;
 };
 
+struct TaskHandle {
+    coroutine_handle<> ptask;
+};
+
 struct CqeTimer {
     uint64_t id;
 };
@@ -33,7 +37,7 @@ struct CqeTimer {
 // ThreadData internal
 
 struct alignas(hardware_destructive_interference_size) PerThread {
-    typedef variant<Root, CqeReady, Task, CqeTimer> EventVariant;
+    typedef variant<Root, CqeReady, Task, TaskHandle, CqeTimer> EventVariant;
     typedef oneapi::tbb::concurrent_bounded_queue<EventVariant> WorkQueue;
     WorkQueue q;
 

@@ -2,19 +2,19 @@
 
 #include <list>
 
-#include "event.h"
 #include "defs.h"
-#include "http_manager.h"
+#include "file.h"
 #include "coroutine/pinned.h"
-#include "coroutine/allof.h"
-#include "coroutine/anyof.h"
 #include "landing_server.h"
+#include "http_interface.h"
 
 using namespace std;
 
-class LandingAccept : public Event {
+class LandingAccept {
 public:
-    LandingAccept(shared_ptr<File> server_file, bool use_tls, const string& base_dir);
+    LandingAccept(File server_file, bool use_tls, const string& base_dir);
+
+    ~LandingAccept();
 
     pinned<void> start();
 
@@ -22,6 +22,7 @@ private:
     struct sockaddr_in6 client_addr_{};
     socklen_t client_addr_len_ = sizeof(sockaddr_in6);
     bool use_tls_;
-    HTTPManager http_manager_;
-    list<optional<pair<AioLandingHTTP, optional<pinned<void>>>>> servers_;
+    list<optional<pair<AioLandingHTTP, optional<Token<pinned<void>>>>>> servers_;
+    HttpInterface* f_serv_ = nullptr;
+    File server_file_;
 };
